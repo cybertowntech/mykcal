@@ -15,8 +15,8 @@ export default function Shell({children}:{children:React.ReactNode}){
     return <Link key={name} href={`/${s}`} onClick={()=>setMore(false)} aria-current={on?"page":undefined} className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm ${on?"bg-white/70 font-semibold shadow-sm":"text-(--muted)"}`}><I size={18} strokeWidth={1.6}/>{name}</Link>});
   const all=sections.map((_,i)=>i);
   return <div className="md:flex gap-6 p-4">
-    <nav className="glass hidden md:block w-60 shrink-0 self-start sticky top-4 p-3 max-h-[calc(100dvh-2rem)] overflow-auto"><p className="num px-3 py-2 text-xl">LIFE</p>{links(all)}</nav>
-    <main className="flex-1 min-w-0 pb-28 md:pt-2">{children}</main>
+    <nav className="glass hidden md:block w-60 shrink-0 self-start sticky top-4 p-3 max-h-[calc(100dvh-2rem)] overflow-auto"><img src={(process.env.NEXT_PUBLIC_BASE||"")+"/logo.png"} alt="MyKcal" className="w-36 mx-3 my-3"/>{links(all)}</nav>
+    <main className="flex-1 min-w-0 pb-28 md:pt-2"><img src={(process.env.NEXT_PUBLIC_BASE||"")+"/logo.png"} alt="MyKcal" className="md:hidden w-32 mb-4"/>{children}</main>
     {more&&<div className="glass md:hidden fixed inset-x-3 bottom-24 z-20 grid grid-cols-2 p-3">{links(all)}</div>}
     <nav className="glass md:hidden fixed inset-x-3 z-20 flex justify-around p-2" style={{bottom:"max(.75rem, env(safe-area-inset-bottom))"}}>
       {[0,1,5,7].map(i=>{const I=icons[i],[s,name]=sections[i];return <Link key={i} href={`/${s}`} aria-label={name} className={`rounded-2xl p-3 ${path===`/${s}`?"bg-white/70":""}`}><I size={22}/></Link>})}

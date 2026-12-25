@@ -24,24 +24,24 @@ export default function Records({slug,title}:{slug:string;title:string}){
     run(v.id?db().update(o).eq("id",v.id):db().insert(o),"Saved")};
   return <section className="space-y-4"><div className="glass p-5 flex flex-wrap items-center justify-between gap-3"><h1>{title}</h1><input type="date" aria-label="Date" className="field !w-auto" value={day} onChange={e=>setDay(e.target.value||today())}/></div>
     {slug==="water"&&<div className="flex flex-wrap gap-2">{[100,250,350,500].map(ml=><button key={ml} className="btn" disabled={busy} onClick={()=>save({ml})}>+{ml} ml</button>)}</div>}
-    {slug==="food"&&<div className="glass p-5 space-y-3"><h2>Tambah pantas</h2><input className="field" placeholder="Cari makanan…" aria-label="Cari makanan" value={find} onChange={e=>setFind(e.target.value)}/>
+    {slug==="food"&&<div className="glass p-5 space-y-3"><h2>Quick add</h2><input className="field" placeholder="Search food…" aria-label="Search food" value={find} onChange={e=>setFind(e.target.value)}/>
       <div className="flex flex-wrap gap-2">{foods.filter(f=>f[0].toLowerCase().includes(find.toLowerCase())).slice(0,8).map(f=><button key={f[0]} className="chip" disabled={busy} onClick={()=>save({name:`${f[0]} ${f[1]}g`,meal:mealNow(),...portion(f)})}>+ {f[0]} <small>{portion(f).calories} kcal</small></button>)}</div></div>}
-    <button className="btn btn2" onClick={()=>setOpen(!open)}>{open?"Tutup borang":"+ Isi sendiri"}</button>
+    <button className="btn btn2" onClick={()=>setOpen(!open)}>{open?"Close form":"+ Add manually"}</button>
     {(open||edit.id)&&<form className="glass p-5 grid gap-3 grid-cols-2" onSubmit={e=>{e.preventDefault();save(edit)}}>
       {fields.map(f=><label key={f.k} className="capitalize text-sm">{f.k.replace("_"," ")}
         {f.t.includes("|")?<select className="field" value={edit[f.k]??""} onChange={e=>setEdit({...edit,[f.k]:e.target.value})}>{f.t.split("|").map(o=><option key={o}>{o}</option>)}</select>
         :f.t==="checkbox"?<input type="checkbox" className="ml-2" checked={!!edit[f.k]} onChange={e=>setEdit({...edit,[f.k]:e.target.checked})}/>
         :<input className="field" type={f.t} min={f.k==="servings"?0.1:0} step="any" required={f.req&&f.k!=="servings"} value={edit[f.k]??""} onChange={e=>setEdit({...edit,[f.k]:e.target.value})}/>}</label>)}
-      <button className="btn" disabled={busy}>{edit.id?"Simpan":"Tambah"}</button>{edit.id&&<button type="button" className="btn btn2" onClick={()=>setEdit({})}>Batal</button>}
+      <button className="btn" disabled={busy}>{edit.id?"Save":"Add"}</button>{edit.id&&<button type="button" className="btn btn2" onClick={()=>setEdit({})}>Cancel</button>}
     </form>}
     <p role="status">{note}</p>
     {slug==="food"&&!!list?.length&&<div className="grid grid-cols-4 gap-2">{["calories","protein","carbs","fat"].map(k=><div key={k} className="glass p-3 text-center"><b className="num">{sum(list,k)}</b><small className="block capitalize">{k}</small></div>)}</div>}
-    {!list?<p>Loading…</p>:!list.length?<div className="glass p-8 text-center">Belum ada rekod pada hari ini.</div>:
+    {!list?<p>Loading…</p>:!list.length?<div className="glass p-8 text-center">No records for this day yet.</div>:
      <div className="glass divide-y divide-black/5">{[...list].sort((a,b)=>String(a.meal).localeCompare(String(b.meal))).map(r=>{const title=r.name||r.exercise||r.item||r.title||(r.ml!=null?`${r.ml} ml`:`${r.weight_kg} kg`);
        const val=slug==="food"?`${Number(r.calories)} kcal`:slug==="expenses"?`RM ${Number(r.amount).toFixed(2)}`:slug==="workout"?`${r.sets}×${r.reps} · ${r.weight_kg} kg`:"";
        const sub=slug==="food"?`${r.meal} · P ${r.protein} · C ${r.carbs} · F ${r.fat}`:slug==="workout"?r.category:slug==="schedule"?r.time?.slice(0,5):"";
        return <div key={r.id} className="p-4 flex flex-wrap items-center gap-3">{slug==="schedule"&&<input type="checkbox" aria-label="Done" checked={r.done} onChange={()=>run(db().update({done:!r.done}).eq("id",r.id),"")}/>}
         <span className="flex-1 min-w-40"><b className={r.done?"line-through":""}>{title}</b><small className="block">{sub}</small></span><b className="num">{val}</b>
-        <span className="flex gap-1"><button className="act" aria-label="Edit" onClick={()=>setEdit(r)}><Pencil size={15}/></button><button className="act" aria-label="Duplicate" onClick={()=>{const {id,...c}=r;save(c)}}><Copy size={15}/></button><button className="act" aria-label="Delete" onClick={()=>confirm("Padam rekod ini?")&&run(db().delete().eq("id",r.id),"Dipadam")}><Trash2 size={15}/></button></span></div>})}</div>}
+        <span className="flex gap-1"><button className="act" aria-label="Edit" onClick={()=>setEdit(r)}><Pencil size={15}/></button><button className="act" aria-label="Duplicate" onClick={()=>{const {id,...c}=r;save(c)}}><Copy size={15}/></button><button className="act" aria-label="Delete" onClick={()=>confirm("Delete this record?")&&run(db().delete().eq("id",r.id),"Deleted")}><Trash2 size={15}/></button></span></div>})}</div>}
   </section>
 }

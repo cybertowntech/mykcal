@@ -21,7 +21,7 @@ export default function Login(){
   const label={in:"Log in",up:"Sign up",forgot:"Send reset link"}[mode];
   return <main className="mx-auto max-w-xl p-4 py-12">{!ready?<Database/>:
     <form onSubmit={submit} className="glass p-6 space-y-4">
-      <h1>{label}</h1>
+      <img src={(process.env.NEXT_PUBLIC_BASE||"")+"/logo.png"} alt="MyKcal" className="w-48 mx-auto"/><h1>{label}</h1>
       <label className="block">Email<input className="field" type="email" {...register("email",{required:true})}/></label>
       {mode!=="forgot"&&<label className="block">Password<input className="field" type="password" {...register("password",{required:true,minLength:8})}/></label>}
       {(errors.email||errors.password)&&<p>Enter your email and a password of 8 or more characters.</p>}
