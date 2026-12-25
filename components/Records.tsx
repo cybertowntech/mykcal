@@ -1,5 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
+import {Pencil,Copy,Trash2} from "lucide-react";
+import {foods,portion,mealNow} from "@/lib/foods";
 import {getDb} from "@/lib/db";
 import {rows,sum,today} from "@/lib/util";
 // field: "name:type" where type is text|number|time|checkbox or a|b|c options; "!" = required
@@ -13,7 +15,7 @@ export const forms:Record<string,[string,string]>={
 export default function Records({slug,title}:{slug:string;title:string}){
   const [table,spec]=forms[slug];
   const fields=spec.split(" ").map(f=>{const [k,t]=f.split(":");return {k,t:t.replace("!",""),req:t.endsWith("!")}});
-  const [day,setDay]=useState(today());const [list,setList]=useState<any[]|null>(null);const [edit,setEdit]=useState<any>({});const [note,setNote]=useState("");const [busy,setBusy]=useState(false);
+  const [day,setDay]=useState(today());const [list,setList]=useState<any[]|null>(null);const [edit,setEdit]=useState<any>({});const [note,setNote]=useState("");const [busy,setBusy]=useState(false);const [open,setOpen]=useState(false);const [find,setFind]=useState("");
   const load=useCallback(()=>rows(table,day).then(setList,e=>{setNote(e.message);setList([])}),[table,day]);
   useEffect(()=>{setList(null);setEdit({});load()},[load]);
   async function run(q:PromiseLike<{error:any}>,ok:string){setBusy(true);const {error}=await q;setBusy(false);setNote(error?error.message:ok);if(!error){setEdit({});load()}}
@@ -22,18 +24,24 @@ export default function Records({slug,title}:{slug:string;title:string}){
     run(v.id?db().update(o).eq("id",v.id):db().insert(o),"Saved")};
   return <section className="space-y-4"><div className="glass p-5 flex flex-wrap items-center justify-between gap-3"><h1>{title}</h1><input type="date" aria-label="Date" className="field !w-auto" value={day} onChange={e=>setDay(e.target.value||today())}/></div>
     {slug==="water"&&<div className="flex flex-wrap gap-2">{[100,250,350,500].map(ml=><button key={ml} className="btn" disabled={busy} onClick={()=>save({ml})}>+{ml} ml</button>)}</div>}
-    <form className="glass p-5 grid gap-3 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();save(edit)}}>
+    {slug==="food"&&<div className="glass p-5 space-y-3"><h2>Tambah pantas</h2><input className="field" placeholder="Cari makanan…" aria-label="Cari makanan" value={find} onChange={e=>setFind(e.target.value)}/>
+      <div className="flex flex-wrap gap-2">{foods.filter(f=>f[0].toLowerCase().includes(find.toLowerCase())).slice(0,8).map(f=><button key={f[0]} className="chip" disabled={busy} onClick={()=>save({name:`${f[0]} ${f[1]}g`,meal:mealNow(),...portion(f)})}>+ {f[0]} <small>{portion(f).calories} kcal</small></button>)}</div></div>}
+    <button className="btn btn2" onClick={()=>setOpen(!open)}>{open?"Tutup borang":"+ Isi sendiri"}</button>
+    {(open||edit.id)&&<form className="glass p-5 grid gap-3 grid-cols-2" onSubmit={e=>{e.preventDefault();save(edit)}}>
       {fields.map(f=><label key={f.k} className="capitalize text-sm">{f.k.replace("_"," ")}
         {f.t.includes("|")?<select className="field" value={edit[f.k]??""} onChange={e=>setEdit({...edit,[f.k]:e.target.value})}>{f.t.split("|").map(o=><option key={o}>{o}</option>)}</select>
         :f.t==="checkbox"?<input type="checkbox" className="ml-2" checked={!!edit[f.k]} onChange={e=>setEdit({...edit,[f.k]:e.target.checked})}/>
         :<input className="field" type={f.t} min={f.k==="servings"?0.1:0} step="any" required={f.req&&f.k!=="servings"} value={edit[f.k]??""} onChange={e=>setEdit({...edit,[f.k]:e.target.value})}/>}</label>)}
-      {slug==="food"&&<p className="text-sm sm:col-span-2">Enter calories, macros and cost as totals for what you ate.</p>}
-      <button className="btn" disabled={busy}>{edit.id?"Save changes":"Add"}</button>{edit.id&&<button type="button" className="btn btn2" onClick={()=>setEdit({})}>Cancel</button>}
-    </form>
+      <button className="btn" disabled={busy}>{edit.id?"Simpan":"Tambah"}</button>{edit.id&&<button type="button" className="btn btn2" onClick={()=>setEdit({})}>Batal</button>}
+    </form>}
     <p role="status">{note}</p>
-    {slug==="food"&&list&&<p className="num">{sum(list,"calories")} kcal, P {sum(list,"protein")} g, C {sum(list,"carbs")} g, F {sum(list,"fat")} g</p>}
-    {!list?<p>Loading…</p>:!list.length?<p className="glass p-5">Nothing recorded on this day yet.</p>:
-     [...list].sort((a,b)=>String(a.meal).localeCompare(String(b.meal))).map(r=><div key={r.id} className="glass p-4 flex flex-wrap justify-between gap-2"><span>{fields.filter(f=>r[f.k]!=null&&r[f.k]!==""&&r[f.k]!==0).map(f=>f.t==="checkbox"?(r[f.k]?"Done":"To do"):`${f.k.replace("_"," ")}: ${r[f.k]}`).join(", ")}</span>
-       <span className="flex gap-3 text-sm underline"><button onClick={()=>setEdit(r)}>Edit</button><button onClick={()=>{const {id,...c}=r;save(c);}}>Duplicate</button><button onClick={()=>confirm("Delete this record?")&&run(db().delete().eq("id",r.id),"Deleted")}>Delete</button></span></div>)}
+    {slug==="food"&&!!list?.length&&<div className="grid grid-cols-4 gap-2">{["calories","protein","carbs","fat"].map(k=><div key={k} className="glass p-3 text-center"><b className="num">{sum(list,k)}</b><small className="block capitalize">{k}</small></div>)}</div>}
+    {!list?<p>Loading…</p>:!list.length?<div className="glass p-8 text-center">Belum ada rekod pada hari ini.</div>:
+     <div className="glass divide-y divide-black/5">{[...list].sort((a,b)=>String(a.meal).localeCompare(String(b.meal))).map(r=>{const title=r.name||r.exercise||r.item||r.title||(r.ml!=null?`${r.ml} ml`:`${r.weight_kg} kg`);
+       const val=slug==="food"?`${Number(r.calories)} kcal`:slug==="expenses"?`RM ${Number(r.amount).toFixed(2)}`:slug==="workout"?`${r.sets}×${r.reps} · ${r.weight_kg} kg`:"";
+       const sub=slug==="food"?`${r.meal} · P ${r.protein} · C ${r.carbs} · F ${r.fat}`:slug==="workout"?r.category:slug==="schedule"?r.time?.slice(0,5):"";
+       return <div key={r.id} className="p-4 flex flex-wrap items-center gap-3">{slug==="schedule"&&<input type="checkbox" aria-label="Done" checked={r.done} onChange={()=>run(db().update({done:!r.done}).eq("id",r.id),"")}/>}
+        <span className="flex-1 min-w-40"><b className={r.done?"line-through":""}>{title}</b><small className="block">{sub}</small></span><b className="num">{val}</b>
+        <span className="flex gap-1"><button className="act" aria-label="Edit" onClick={()=>setEdit(r)}><Pencil size={15}/></button><button className="act" aria-label="Duplicate" onClick={()=>{const {id,...c}=r;save(c)}}><Copy size={15}/></button><button className="act" aria-label="Delete" onClick={()=>confirm("Padam rekod ini?")&&run(db().delete().eq("id",r.id),"Dipadam")}><Trash2 size={15}/></button></span></div>})}</div>}
   </section>
 }

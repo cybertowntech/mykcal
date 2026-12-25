@@ -2,6 +2,7 @@
 import {useEffect,useState} from "react";
 import {getDb} from "@/lib/db";
 import {ai,rows,sum,today} from "@/lib/util";
+import {foods,mealNow} from "@/lib/foods";
 import {tables,sql} from "@/lib/schema";
 import {Chart,daily} from "./Dashboard";
 export function Nutrition(){
@@ -22,17 +23,19 @@ export function Nutrition(){
 async function context(){const from=today(29),t=today();const names=["food_entries","water_entries","workout_sets","body_measurements","tasks"];
   const d=await Promise.all(names.map(n=>rows(n,from,t)));const g=(await getDb()!.from("user_settings").select("*").maybeSingle()).data;
   return JSON.stringify({today:t,targets:g,...Object.fromEntries(names.map((n,i)=>[n,d[i].slice(-80).map(({id,user_id,created_at,updated_at,...r})=>r)]))})}
-async function shrink(f:File){const b=await createImageBitmap(f),s=Math.min(1,1024/Math.max(b.width,b.height)),c=document.createElement("canvas");c.width=b.width*s;c.height=b.height*s;c.getContext("2d")!.drawImage(b,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.8).split(",")[1]}
+async function shrink(f:File){const b=await createImageBitmap(f),s=Math.min(1,768/Math.max(b.width,b.height)),c=document.createElement("canvas");c.width=b.width*s;c.height=b.height*s;c.getContext("2d")!.drawImage(b,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.8).split(",")[1]}
 export function Assistant({mode,title,hint}:{mode:string;title:string;hint:string}){
   const [q,setQ]=useState("");const [img,setImg]=useState<string>();const [out,setOut]=useState("");const [food,setFood]=useState<any>(null);const [busy,setBusy]=useState(false);const [note,setNote]=useState("");
-  const go=async()=>{setBusy(true);setNote("");setFood(null);setOut("");try{const text=await ai({mode,q,image:img,context:mode==="scan"?"":await context()});
-    if(mode==="scan"){const j=JSON.parse(text.match(/\{[\s\S]*\}/)![0]);setFood({name:j.name,calories:j.calories,protein:j.protein,carbs:j.carbs,fat:j.fat})}else setOut(text)}catch(e){setNote((e as Error).message)}setBusy(false)};
-  const insert=async(table:string,v:object,ok:string)=>{const {error}=await getDb()!.from(table).insert(v);setNote(error?.message||ok);if(!error){setFood(null)}};
+  const go=async()=>{setBusy(true);setNote("");setFood(null);setOut("");try{const text=await ai({mode,q,image:img,context:mode==="scan"?"Reference per 100g [name,typical grams,kcal,protein,carbs,fat]: "+JSON.stringify(foods):await context()});
+    if(mode==="scan"){const j=JSON.parse(text.match(/\{[\s\S]*\}/)![0]);setFood(j.items.map((x:any)=>({...x,base:x})))}else setOut(text)}catch(e){setNote((e as Error).message)}setBusy(false)};
+  const insert=async(table:string,v:object,ok:string)=>{const {error}=await getDb()!.from(table).insert(v);setNote(error?.message||ok);if(!error)setFood(null)};
+  const grams=(i:number,g:string)=>setFood(food.map((x:any,n:number)=>n!==i?x:{...x,grams:g,...Object.fromEntries(["calories","protein","carbs","fat"].map(k=>[k,Math.round(x.base[k]*Number(g)/(x.base.grams||1)*10)/10]))}));
   return <section className="glass p-5 space-y-3"><h1>{title}</h1>
-    {mode==="scan"&&<input type="file" accept="image/*" aria-label="Food photo" onChange={async e=>{const f=e.target.files?.[0];setImg(f?await shrink(f):undefined)}}/>}
-    <textarea className="field" rows={4} aria-label={hint} placeholder={hint} value={q} onChange={e=>setQ(e.target.value)}/>
-    <button className="btn" disabled={busy||(!q&&!img)} onClick={go}>{busy?"Working…":"Ask AI"}</button><p role="status">{note}</p>
-    {food&&<div className="space-y-2"><p>AI estimate. Check and edit before saving.</p>{Object.keys(food).map(k=><label key={k} className="block capitalize">{k}<input className="field" type={k==="name"?"text":"number"} value={food[k]} onChange={e=>setFood({...food,[k]:e.target.value})}/></label>)}<button className="btn" onClick={()=>insert("food_entries",{...food,meal:"Snacks",notes:"AI estimate"},"Saved to today's diary")}>Save to diary</button></div>}
+    {mode==="scan"&&<label className="drop">{img?<img src={"data:image/jpeg;base64,"+img} alt="Preview"/>:<span>Ambil atau pilih gambar makanan</span>}<input type="file" accept="image/*" className="sr-only" onChange={async e=>{const f=e.target.files?.[0];setImg(f?await shrink(f):undefined)}}/></label>}
+    <textarea className="field" rows={3} aria-label={hint} placeholder={mode==="scan"?"cth: nasi 1 senduk, 1 telur rebus, ayam goreng paha":hint} value={q} onChange={e=>setQ(e.target.value)}/>
+    <button className="btn w-full" disabled={busy||(!q&&!img)} onClick={go}>{busy?"Menganalisis…":"Tanya AI"}</button><p role="status">{note}</p>
+    {food&&<div className="space-y-2"><p className="text-sm">Anggaran AI. Betulkan gram, nilai lain dikira semula.</p>{food.map((x:any,i:number)=><div key={i} className="flex items-center gap-3"><span className="flex-1"><b>{x.name}</b><small className="block">{x.calories} kcal · P {x.protein} · C {x.carbs} · F {x.fat}</small></span><input type="number" min="0" aria-label={"Gram "+x.name} className="field !w-24" value={x.grams} onChange={e=>grams(i,e.target.value)}/>g<button className="act" aria-label="Buang" onClick={()=>setFood(food.filter((_:any,n:number)=>n!==i))}>✕</button></div>)}
+      <p className="num text-xl">Jumlah {Math.round(sum(food,"calories"))} kcal</p><button className="btn w-full" disabled={!food.length} onClick={()=>insert("food_entries",food.map((x:any)=>({name:`${x.name} ${x.grams}g`,calories:x.calories,protein:x.protein,carbs:x.carbs,fat:x.fat,meal:mealNow(),notes:"AI estimate"})),"Disimpan ke diari")}>Simpan ke diari</button></div>}
     {out&&<><p className="whitespace-pre-wrap">{out}</p><button className="btn btn2" onClick={()=>insert("ai_notes",{kind:mode,content:out},"Saved")}>Save</button></>}</section>
 }
 export function Analytics(){
