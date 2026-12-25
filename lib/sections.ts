@@ -1,0 +1,1 @@
+export const sections=[["","Overview",2],["food","Food Diary",2],["nutrition","Nutrition",2],["scanner","AI Food Scanner",4],["meals","Meal Planner",4],["workout","Workout",3],["coach","AI Coach",4],["water","Water Tracker",3],["body","Body Progress",3],["expenses","Expenses",3],["schedule","Schedule",5],["analytics","Analytics",5],["settings","Settings",1]] as const;
