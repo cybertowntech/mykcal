@@ -11,10 +11,11 @@ export const schema=z.object({
   url:z.string().trim().url("Enter your project URL").startsWith("https://","URL must start with https://").transform(u=>new URL(u).origin),
   key:z.string().trim().min(20,"Enter your publishable or anon key").refine(k=>!isSecret(k),"That is a secret key. Never put it in a browser.")
 });
+const DEFAULT:Config={url:"https://xxxx.supabase.co",key:"sb_publishable_xxxx"};
 export function readConfig():Config|null{
   if(typeof document==="undefined")return null;
   const m=document.cookie.match(new RegExp(`${NAME}=([^;]+)`));
-  try{return m?schema.parse(JSON.parse(decodeURIComponent(m[1]))):null}catch{return null}
+  try{return m?schema.parse(JSON.parse(decodeURIComponent(m[1]))):DEFAULT}catch{return DEFAULT}
 }
 let client:SupabaseClient|null=null;
 export function getDb(){const c=readConfig();if(!c)return null;return client??=createClient(c.url,c.key)}
