@@ -11,7 +11,7 @@ export const schema=z.object({
   url:z.string().trim().url("Enter your project URL").startsWith("https://","URL must start with https://").transform(u=>new URL(u).origin),
   key:z.string().trim().min(20,"Enter your publishable or anon key").refine(k=>!isSecret(k),"That is a secret key. Never put it in a browser.")
 });
-const DEFAULT:Config={url:"https://xxxx.supabase.co",key:"sb_publishable_xxxx"};
+const DEFAULT:Config={url:"https://gefbvdyxzerygiyvnobh.supabase.co",key:"sb_publishable_mqoU__WCFElpvQdabzR0jA_6jyTDjc5"};
 export function readConfig():Config|null{
   if(typeof document==="undefined")return null;
   const m=document.cookie.match(new RegExp(`${NAME}=([^;]+)`));
