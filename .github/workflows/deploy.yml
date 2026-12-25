@@ -13,13 +13,17 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.d.outputs.page_url }}
-    steps:
+      steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - id: p
+        uses: actions/configure-pages@v5
       - run: npm install
       - run: npm run build
+        env:
+          BASE_PATH: ${{ steps.p.outputs.base_path }}
         env:
           BASE_PATH: /${{ github.event.repository.name }}
       - uses: actions/upload-pages-artifact@v3
