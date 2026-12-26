@@ -62,3 +62,10 @@ h1{font-size:1.4rem}
 .toast{bottom:calc(1rem + env(safe-area-inset-bottom,0px))}
 @media(min-width:64rem){.side{display:block}.page{padding:1.5rem 2rem}.page.with-side{margin-left:15rem}}
 @media(prefers-reduced-motion:reduce){.drawer{animation:none}}
+.stats{display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr))}
+.page section,.page .space-y-4{display:flex;flex-direction:column;gap:1rem}
+.page section.grid{display:grid}
+.page .space-y-4>*,.page section>*{margin-block:0}
+label{display:block;min-width:0;text-transform:none}label.capitalize{text-transform:capitalize}
+.field{height:2.75rem}textarea.field{height:auto}
+summary{cursor:pointer;font-weight:500}

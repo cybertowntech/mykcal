@@ -2,6 +2,8 @@
 import {useCallback,useEffect,useState} from "react";
 import {Star,Pencil,Copy,Trash2} from "lucide-react";
 import {foods,portion,mealNow} from "@/lib/foods";
+import Insights from "./Insights";
+import {Plans} from "./Saved";
 import {getDb} from "@/lib/db";
 import {rows,sum,today} from "@/lib/util";
 // field: "name:type" where type is text|number|time|checkbox or a|b|c options; "!" = required
@@ -44,16 +46,17 @@ export default function Records({slug,title}:{slug:string;title:string}){
     {slug==="food"&&<div className="glass p-5 space-y-3"><h2>Quick add</h2><input className="field" placeholder="Search food…" aria-label="Search food" value={find} onChange={e=>setFind(e.target.value)}/>
       <div className="flex flex-wrap gap-2">{foods.filter(f=>f[0].toLowerCase().includes(find.toLowerCase())).slice(0,8).map(f=><button key={f[0]} className="chip" disabled={busy} onClick={()=>save({name:`${f[0]} ${f[1]}g`,meal:mealNow(),...portion(f)})}>+ {f[0]} <small>{portion(f).calories} kcal</small></button>)}</div></div>}
     <button className="btn btn2" onClick={()=>setOpen(!open)}>{open?"Close form":"+ Add manually"}</button>
-    {(open||edit.id)&&<form className="glass p-5 grid gap-3 grid-cols-2" onSubmit={e=>{e.preventDefault();save(edit)}}>
-      {fields.map(f=><label key={f.k} className="capitalize text-sm">{f.k.replace("_"," ")}{slug==="food"&&macros.includes(f.k)?" per serving":f.k==="cost"?" (total RM)":""}
+    {(open||edit.id)&&<form className="glass p-5 grid gap-3 grid-cols-2 lg:grid-cols-4 items-end" onSubmit={e=>{e.preventDefault();save(edit)}}>
+      {fields.map(f=><label key={f.k} className={"capitalize "+(["name","exercise","item","title","notes"].includes(f.k)?"col-span-2":"")}>{({weight_kg:"Weight (kg)",waist_cm:"Waist (cm)",chest_cm:"Chest (cm)",arm_cm:"Arm (cm)",thigh_cm:"Thigh (cm)",body_fat:"Body fat (%)",ml:"Amount (ml)",amount:"Amount (RM)"} as any)[f.k]||f.k}{slug==="food"&&macros.includes(f.k)?" per serving":f.k==="cost"?" (total RM)":""}
         {f.t.includes("|")?<select className="field" value={edit[f.k]??""} onChange={e=>setEdit({...edit,[f.k]:e.target.value})}>{f.t.split("|").map(o=><option key={o}>{o}</option>)}</select>
         :f.t==="checkbox"?<input type="checkbox" className="ml-2" checked={!!edit[f.k]} onChange={e=>setEdit({...edit,[f.k]:e.target.checked})}/>
         :<input className="field" type={f.t} min={f.k==="servings"?0.1:0} step="any" required={f.req&&f.k!=="servings"} value={edit[f.k]??""} onChange={e=>setEdit({...edit,[f.k]:e.target.value})}/>}</label>)}
-      {slug==="food"&&<p className="col-span-2 num">Total: {["calories","protein","carbs","fat"].map(k=>`${k} ${Math.round(Number(edit[k]||0)*(Number(edit.servings)||1)*10)/10}`).join(" · ")}</p>}
-      <button className="btn" disabled={busy}>{edit.id?"Save":"Add"}</button>{edit.id&&<button type="button" className="btn btn2" onClick={()=>setEdit({})}>Cancel</button>}
+      {slug==="food"&&<p className="col-span-full num">Total: {["calories","protein","carbs","fat"].map(k=>`${k} ${Math.round(Number(edit[k]||0)*(Number(edit.servings)||1)*10)/10}`).join(" · ")}</p>}
+      <button className="btn col-span-2" disabled={busy}>{edit.id?"Save":"Add"}</button>{edit.id&&<button type="button" className="btn btn2" onClick={()=>setEdit({})}>Cancel</button>}
     </form>}
     <p role="status">{note}</p>
-    {slug==="food"&&!!list?.length&&<div className="grid grid-cols-4 gap-2">{["calories","protein","carbs","fat"].map(k=><div key={k} className="glass p-3 text-center"><b className="num">{sum(list,k)}</b><small className="block capitalize">{k}</small></div>)}</div>}
+    {list&&<Insights slug={slug} list={list}/>}
+    {slug==="workout"&&list&&<Plans list={list} day={day} onLogged={load}/>}
     {!list?<p>Loading…</p>:!list.length?<div className="glass p-8 text-center">No records for this day yet.</div>:
      <div className="glass divide-y divide-black/5">{[...list].sort((a,b)=>String(a.meal).localeCompare(String(b.meal))).map(r=>{const title=r.name||r.exercise||r.item||r.title||(r.ml!=null?`${r.ml} ml`:`${r.weight_kg} kg`);
        const val=slug==="food"?`${Number(r.calories)} kcal`:slug==="expenses"?`RM ${Number(r.amount).toFixed(2)}`:slug==="workout"?`${r.sets}×${r.reps} · ${r.weight_kg} kg`:"";

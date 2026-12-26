@@ -2,6 +2,7 @@
 import {useState} from "react";
 import {z} from "zod";
 import {getDb} from "@/lib/db";
+import {savePlan} from "./Saved";
 import {ai,today} from "@/lib/util";
 const num=z.coerce.number().min(0).catch(0);
 const Item=z.object({day:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),exercise:z.string().min(1),category:z.enum(["Chest","Back","Shoulders","Biceps","Triceps","Legs","Core","Full_Body"]).catch("Full_Body"),sets:num,reps:num,weight_kg:num,minutes:num,notes:z.string().catch("")});
@@ -22,6 +23,7 @@ export default function WorkoutAI({onSaved}:{onSaved:()=>void}){
       <div className="flex items-center justify-between gap-2"><span><b>{r.exercise}</b><small className="block">{r.category.replace("_"," ")} {r.notes}</small></span><button className="act" aria-label={"Remove "+r.exercise} onClick={()=>setList(list.filter((_,n)=>n!==i))}>✕</button></div>
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2"><label>Date<input type="date" className="field" value={r.day} onChange={e=>change(i,"day",e.target.value)}/></label>
         {(["sets","reps","weight_kg","minutes"] as const).map(k=><label key={k} className="capitalize">{k==="weight_kg"?"kg":k}<input type="number" min="0" className="field" value={r[k]} onChange={e=>change(i,k,e.target.value)}/></label>)}</div></div>)}
+    {!!list.length&&<button className="btn btn2 w-full" disabled={busy} onClick={async()=>{const {error}=await savePlan(q.trim().slice(0,40)||"My plan",list);setNote(error?error.message:"Saved to My workout plans");if(!error)onSaved()}}>Save as reusable plan</button>}
     {!!list.length&&<button className="btn w-full" disabled={busy} onClick={save}>Save {list.length} entries</button>}
   </div>
 }
