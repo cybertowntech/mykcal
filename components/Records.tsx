@@ -20,7 +20,11 @@ export default function Records({slug,title}:{slug:string;title:string}){
   useEffect(()=>{setList(null);setEdit({});load()},[load]);
   async function run(q:PromiseLike<{error:any}>,ok:string){setBusy(true);const {error}=await q;setBusy(false);setNote(error?error.message:ok);if(!error){setEdit({});load()}}
   const db=()=>getDb()!.from(table);
-  const save=(v:any)=>{const o:any={day};fields.forEach(f=>{const x=v[f.k];o[f.k]=f.t==="checkbox"?!!x:x===""||x==null?(f.k==="servings"?1:f.t==="number"&&!["waist_cm","chest_cm","arm_cm","thigh_cm","body_fat"].includes(f.k)?0:null):f.t==="number"?Number(x):x;if(f.t.includes("|"))o[f.k]=x||f.t.split("|")[0]});
+  const macros=["calories","protein","carbs","fat"];
+  // The database stores totals. The form works in per-serving values.
+  const scale=(v:any,by:number)=>slug!=="food"?v:{...v,...Object.fromEntries(macros.map(k=>[k,Math.round(Number(v[k]||0)*by*100)/100]))};
+  const perServing=(r:any)=>scale(r,1/(Number(r.servings)||1));
+  const save=(input:any)=>{const v=scale(input,Number(input.servings)||1);const o:any={day};fields.forEach(f=>{const x=v[f.k];o[f.k]=f.t==="checkbox"?!!x:x===""||x==null?(f.k==="servings"?1:f.t==="number"&&!["waist_cm","chest_cm","arm_cm","thigh_cm","body_fat"].includes(f.k)?0:null):f.t==="number"?Number(x):x;if(f.t.includes("|"))o[f.k]=x||f.t.split("|")[0]});
     run(v.id?db().update(o).eq("id",v.id):db().insert(o),"Saved")};
   return <section className="space-y-4"><div className="glass p-5 flex flex-wrap items-center justify-between gap-3"><h1>{title}</h1><input type="date" aria-label="Date" className="field !w-auto" value={day} onChange={e=>setDay(e.target.value||today())}/></div>
     {slug==="water"&&<div className="flex flex-wrap gap-2">{[100,250,350,500].map(ml=><button key={ml} className="btn" disabled={busy} onClick={()=>save({ml})}>+{ml} ml</button>)}</div>}
@@ -28,10 +32,11 @@ export default function Records({slug,title}:{slug:string;title:string}){
       <div className="flex flex-wrap gap-2">{foods.filter(f=>f[0].toLowerCase().includes(find.toLowerCase())).slice(0,8).map(f=><button key={f[0]} className="chip" disabled={busy} onClick={()=>save({name:`${f[0]} ${f[1]}g`,meal:mealNow(),...portion(f)})}>+ {f[0]} <small>{portion(f).calories} kcal</small></button>)}</div></div>}
     <button className="btn btn2" onClick={()=>setOpen(!open)}>{open?"Close form":"+ Add manually"}</button>
     {(open||edit.id)&&<form className="glass p-5 grid gap-3 grid-cols-2" onSubmit={e=>{e.preventDefault();save(edit)}}>
-      {fields.map(f=><label key={f.k} className="capitalize text-sm">{f.k.replace("_"," ")}
+      {fields.map(f=><label key={f.k} className="capitalize text-sm">{f.k.replace("_"," ")}{slug==="food"&&macros.includes(f.k)?" per serving":f.k==="cost"?" (total RM)":""}
         {f.t.includes("|")?<select className="field" value={edit[f.k]??""} onChange={e=>setEdit({...edit,[f.k]:e.target.value})}>{f.t.split("|").map(o=><option key={o}>{o}</option>)}</select>
         :f.t==="checkbox"?<input type="checkbox" className="ml-2" checked={!!edit[f.k]} onChange={e=>setEdit({...edit,[f.k]:e.target.checked})}/>
         :<input className="field" type={f.t} min={f.k==="servings"?0.1:0} step="any" required={f.req&&f.k!=="servings"} value={edit[f.k]??""} onChange={e=>setEdit({...edit,[f.k]:e.target.value})}/>}</label>)}
+      {slug==="food"&&<p className="col-span-2 num">Total: {["calories","protein","carbs","fat"].map(k=>`${k} ${Math.round(Number(edit[k]||0)*(Number(edit.servings)||1)*10)/10}`).join(" · ")}</p>}
       <button className="btn" disabled={busy}>{edit.id?"Save":"Add"}</button>{edit.id&&<button type="button" className="btn btn2" onClick={()=>setEdit({})}>Cancel</button>}
     </form>}
     <p role="status">{note}</p>
@@ -42,6 +47,6 @@ export default function Records({slug,title}:{slug:string;title:string}){
        const sub=slug==="food"?`${r.meal} · P ${r.protein} · C ${r.carbs} · F ${r.fat}`:slug==="workout"?r.category:slug==="schedule"?r.time?.slice(0,5):"";
        return <div key={r.id} className="p-4 flex flex-wrap items-center gap-3">{slug==="schedule"&&<input type="checkbox" aria-label="Done" checked={r.done} onChange={()=>run(db().update({done:!r.done}).eq("id",r.id),"")}/>}
         <span className="flex-1 min-w-40"><b className={r.done?"line-through":""}>{title}</b><small className="block">{sub}</small></span><b className="num">{val}</b>
-        <span className="flex gap-1"><button className="act" aria-label="Edit" onClick={()=>setEdit(r)}><Pencil size={15}/></button><button className="act" aria-label="Duplicate" onClick={()=>{const {id,...c}=r;save(c)}}><Copy size={15}/></button><button className="act" aria-label="Delete" onClick={()=>confirm("Delete this record?")&&run(db().delete().eq("id",r.id),"Deleted")}><Trash2 size={15}/></button></span></div>})}</div>}
+        <span className="flex gap-1"><button className="act" aria-label="Edit" onClick={()=>setEdit(perServing(r))}><Pencil size={15}/></button><button className="act" aria-label="Duplicate" onClick={()=>{const {id,...c}=perServing(r);save(c)}}><Copy size={15}/></button><button className="act" aria-label="Delete" onClick={()=>confirm("Delete this record?")&&run(db().delete().eq("id",r.id),"Deleted")}><Trash2 size={15}/></button></span></div>})}</div>}
   </section>
 }
