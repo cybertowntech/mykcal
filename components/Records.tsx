@@ -39,6 +39,7 @@ export default function Records({slug,title}:{slug:string;title:string}){
     try{const old=await rows(table,from);if(!old.length){setNote("No food recorded on the previous day");return}
       if(confirm(`Copy ${old.length} items from ${from}?`))run(db().insert(old.map(({id,created_at,updated_at,user_id,...r})=>({...r,day}))),"Copied")}catch(e){setNote((e as Error).message)}}
   return <section className="space-y-4"><div className="glass p-5 flex flex-wrap items-center justify-between gap-3"><h1>{title}</h1><input type="date" aria-label="Date" className="field !w-auto" value={day} onChange={e=>setDay(e.target.value||today())}/></div>
+    {slug==="workout"&&list&&<Plans list={list} day={day} onLogged={load}/>}
     {slug==="water"&&<div className="flex flex-wrap gap-2">{[100,250,350,500].map(ml=><button key={ml} className="btn" disabled={busy} onClick={()=>save({ml})}>+{ml} ml</button>)}</div>}
     {slug==="food"&&<div className="glass p-5 space-y-3"><div className="flex items-center justify-between gap-2"><h2 className="!mb-0">My foods</h2><button className="chip" disabled={busy} onClick={copyPrevious}>Copy previous day</button></div>
       {favs.length?<div className="flex flex-wrap gap-2">{favs.map(f=><span key={f.favId} className="chip flex items-center gap-2"><button disabled={busy} onClick={()=>{const {favId,...x}=f;save({...x,meal:mealNow()})}}>+ {f.name} <small>{Math.round(f.calories*(f.servings||1))} kcal</small></button><button aria-label={"Remove "+f.name} onClick={()=>unfavourite(f.favId)}>✕</button></span>)}</div>
@@ -47,16 +48,15 @@ export default function Records({slug,title}:{slug:string;title:string}){
       <div className="flex flex-wrap gap-2">{foods.filter(f=>f[0].toLowerCase().includes(find.toLowerCase())).slice(0,8).map(f=><button key={f[0]} className="chip" disabled={busy} onClick={()=>save({name:`${f[0]} ${f[1]}g`,meal:mealNow(),...portion(f)})}>+ {f[0]} <small>{portion(f).calories} kcal</small></button>)}</div></div>}
     <button className="btn btn2" onClick={()=>setOpen(!open)}>{open?"Close form":"+ Add manually"}</button>
     {(open||edit.id)&&<form className="glass p-5 grid gap-3 grid-cols-2 lg:grid-cols-4 items-end" onSubmit={e=>{e.preventDefault();save(edit)}}>
-      {fields.map(f=><label key={f.k} className={"capitalize "+(["name","exercise","item","title","notes"].includes(f.k)?"col-span-2":"")}>{({weight_kg:"Weight (kg)",waist_cm:"Waist (cm)",chest_cm:"Chest (cm)",arm_cm:"Arm (cm)",thigh_cm:"Thigh (cm)",body_fat:"Body fat (%)",ml:"Amount (ml)",amount:"Amount (RM)"} as any)[f.k]||f.k}{slug==="food"&&macros.includes(f.k)?" per serving":f.k==="cost"?" (total RM)":""}
+      {fields.filter(f=>f.t!=="checkbox").map(f=><label key={f.k} className={"capitalize "+(["name","exercise","item","title","notes"].includes(f.k)?"col-span-2":"")}>{({weight_kg:"Weight (kg)",waist_cm:"Waist (cm)",chest_cm:"Chest (cm)",arm_cm:"Arm (cm)",thigh_cm:"Thigh (cm)",body_fat:"Body fat (%)",ml:"Amount (ml)",amount:"Amount (RM)"} as any)[f.k]||f.k}{slug==="food"&&macros.includes(f.k)?" per serving":f.k==="cost"?" (total RM)":""}
         {f.t.includes("|")?<select className="field" value={edit[f.k]??""} onChange={e=>setEdit({...edit,[f.k]:e.target.value})}>{f.t.split("|").map(o=><option key={o}>{o}</option>)}</select>
         :f.t==="checkbox"?<input type="checkbox" className="ml-2" checked={!!edit[f.k]} onChange={e=>setEdit({...edit,[f.k]:e.target.checked})}/>
         :<input className="field" type={f.t} min={f.k==="servings"?0.1:0} step="any" required={f.req&&f.k!=="servings"} value={edit[f.k]??""} onChange={e=>setEdit({...edit,[f.k]:e.target.value})}/>}</label>)}
       {slug==="food"&&<p className="col-span-full num">Total: {["calories","protein","carbs","fat"].map(k=>`${k} ${Math.round(Number(edit[k]||0)*(Number(edit.servings)||1)*10)/10}`).join(" · ")}</p>}
-      <button className="btn col-span-2" disabled={busy}>{edit.id?"Save":"Add"}</button>{edit.id&&<button type="button" className="btn btn2" onClick={()=>setEdit({})}>Cancel</button>}
+      <button className="btn col-span-full" disabled={busy}>{edit.id?"Save":"Add"}</button>{edit.id&&<button type="button" className="btn btn2" onClick={()=>setEdit({})}>Cancel</button>}
     </form>}
     <p role="status">{note}</p>
     {list&&<Insights slug={slug} list={list}/>}
-    {slug==="workout"&&list&&<Plans list={list} day={day} onLogged={load}/>}
     {!list?<p>Loading…</p>:!list.length?<div className="glass p-8 text-center">No records for this day yet.</div>:
      <div className="glass divide-y divide-black/5">{[...list].sort((a,b)=>String(a.meal).localeCompare(String(b.meal))).map(r=>{const title=r.name||r.exercise||r.item||r.title||(r.ml!=null?`${r.ml} ml`:`${r.weight_kg} kg`);
        const val=slug==="food"?`${Number(r.calories)} kcal`:slug==="expenses"?`RM ${Number(r.amount).toFixed(2)}`:slug==="workout"?`${r.sets}×${r.reps} · ${r.weight_kg} kg`:"";

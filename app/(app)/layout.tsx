@@ -9,7 +9,8 @@ const icons=[LayoutGrid,Utensils,ChartPie,ScanLine,CookingPot,Dumbbell,Sparkles,
 const groups:[string,number[]][]=[["",[0]],["Nutrition",[1,3,4,2,7]],["Fitness",[5,6,8]],["Planning",[10,9,11]],["Account",[12]]];
 const base=process.env.NEXT_PUBLIC_BASE||"";
 export default function Shell({children}:{children:React.ReactNode}){
-  const path=usePathname().replace(/(.)\/$/,"$1");const [ok,setOk]=useState(false);const [drawer,setDrawer]=useState(false);const [side,setSide]=useState(true);
+  const path=usePathname().replace(/(.)\/$/,"$1");const [ok,setOk]=useState(false);const [drawer,setDrawer]=useState(false);const [side,setSide]=useState(true);const [news,setNews]=useState("");
+  useEffect(()=>{if(ok)getDb()?.from("app_settings").select("announcement").maybeSingle().then(({data})=>setNews(data?.announcement||""))},[ok]);
   useEffect(()=>{const db=getDb();if(!db){if(path!=="/settings/database")location.replace(base+"/login/");else setOk(true);return}
     db.auth.getSession().then(({data})=>data.session?setOk(true):location.replace(base+"/login/"))},[path]);
   useEffect(()=>{const esc=(e:KeyboardEvent)=>e.key==="Escape"&&setDrawer(false);addEventListener("keydown",esc);return()=>removeEventListener("keydown",esc)},[]);
@@ -23,6 +24,6 @@ export default function Shell({children}:{children:React.ReactNode}){
       <span className="ml-auto text-sm text-(--muted)">{sections.find(x=>active(x[0]))?.[1]}</span></header>
     {side&&<nav className="side">{menu}</nav>}
     {drawer&&<><div className="shade" onClick={()=>setDrawer(false)}/><nav className="drawer" aria-label="Menu"><div className="flex justify-between items-center mb-3"><img src={base+"/logo.png"} alt="MyKcal" className="w-28"/><button className="act" aria-label="Close menu" autoFocus onClick={()=>setDrawer(false)}><X size={18}/></button></div>{menu}</nav></>}
-    <main className={`page ${side?"with-side":""}`}><div className="mx-auto max-w-5xl">{children}</div></main>
+    <main className={`page ${side?"with-side":""}`}><div className="mx-auto max-w-5xl">{news&&<p className="glass p-3 mb-4">{news}</p>}{children}</div></main>
   </>
 }
